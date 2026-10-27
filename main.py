@@ -62,7 +62,7 @@ def generate_report(news_data):
         f"{news_list_text}"
     )
 
-    max_retries = 3
+    max_retries = 5
     for attempt in range(max_retries):
         try:
             response = client.models.generate_content(
