@@ -60,15 +60,16 @@ def generate_report(news_data):
         f"{news_list_text}"
     )
 
-    # 503 서버 혼잡 시 자동 재시도 로직
     max_retries = 3
     for attempt in range(max_retries):
         try:
+            # temperature=0.0 설정으로 결과 일관성 확보
             response = client.models.generate_content(
                 model="gemini-3.8-flash",
                 contents=user_query,
                 config=genai.types.GenerateContentConfig(
-                    system_instruction=system_instruction
+                    system_instruction=system_instruction,
+                    temperature=0.0
                 )
             )
             return response.text
@@ -88,10 +89,11 @@ if __name__ == "__main__":
     report = generate_report(news)
     
     kst = timezone(timedelta(hours=9))
-    today_str = datetime.now(kst).strftime("%Y%m%d")
+    # 날짜와 시간을 함께 기록하여 덮어쓰기 방지 (예: daily_20261027_090015.md)
+    timestamp_str = datetime.now(kst).strftime("%Y%m%d_%H%M%S")
     
     os.makedirs("reports", exist_ok=True)
-    report_path = f"reports/daily_{today_str}.md"
+    report_path = f"reports/daily_{timestamp_str}.md"
     
     with open(report_path, "w", encoding="utf-8") as f:
         f.write(report)
