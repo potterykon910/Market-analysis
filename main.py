@@ -6,16 +6,12 @@ import feedparser
 from datetime import datetime, timedelta, timezone
 from google import genai
 
-# 1. API 키 확인 및 클라이언트 초기화 (타임아웃 10분 설정)
+# 1. API 키 확인 및 순정 클라이언트 초기화
 api_key = os.environ.get("GEMINI_API_KEY")
 if not api_key:
     raise ValueError("GEMINI_API_KEY가 설정되지 않았습니다.")
 
-# genai.types.HttpOptions를 직접 참조하여 NameError 방지
-client = genai.Client(
-    api_key=api_key,
-    http_options=genai.types.HttpOptions(timeout=600.0)
-)
+client = genai.Client(api_key=api_key)
 
 # 2. 크롤링 키워드
 KEYWORDS = [
@@ -37,7 +33,7 @@ def fetch_news():
             resp = requests.get(url, headers=headers, timeout=10)
             feed = feedparser.parse(resp.content)
             
-            # 토큰 및 생성 시간 관리를 위해 키워드당 8개로 정제
+            # 가성비 최적값: 키워드당 8개 수집 (총 64건으로 교차 검증력 확보)
             for entry in feed.entries[:8]:
                 source = entry.source.title if hasattr(entry, 'source') else "언론사"
                 collected_articles.append({
