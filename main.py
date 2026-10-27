@@ -1,45 +1,51 @@
 import os
 import urllib.parse
+import requests
 import feedparser
 from datetime import datetime, timedelta, timezone
 import google.generativeai as genai
 
-# 1. GitHub Secret에서 API 키 불러오기
+# 1. API 키 확인
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 if not GEMINI_API_KEY:
-    raise ValueError("GEMINI_API_KEY가 설정되지 않았습니다.")
+    raise ValueError("GEMINI_API_KEY가 없습니다.")
 
 genai.configure(api_key=GEMINI_API_KEY)
 
-# 2. 크롤링 대상 키워드
+# 2. 크롤링 키워드 (띄어쓰기 없이 단일 키워드로 안전하게 설정)
 KEYWORDS = [
-    "반도체", "2차전지", "바이오", "AI 인공지능", 
-    "현대차", "방산", "헬스케어 트렌드", "소비 트렌드"
+    "반도체", "2차전지", "바이오", "AI", 
+    "현대차", "방산", "헬스케어", "소비트렌드"
 ]
 
 def fetch_news():
-    """구글 뉴스 RSS를 통해 최근 24시간 내 뉴스를 크롤링합니다."""
     collected_articles = []
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
     
     for kw in KEYWORDS:
-        # 공백 및 특수문자를 URL 형식에 맞게 안전하게 인코딩
-        encoded_kw = urllib.parse.quote_plus(kw)
-        url = f"https://news.google.com/rss/search?q={encoded_kw}+when:1d&hl=ko&gl=KR&ceid=KR:ko"
+        query = urllib.parse.quote(kw)
+        url = f"https://news.google.com/rss/search?q={query}+when:1d&hl=ko&gl=KR&ceid=KR:ko"
         
-        feed = feedparser.parse(url)
-        
-        for entry in feed.entries[:10]:
-            source = entry.source.title if hasattr(entry, 'source') else "기타"
-            collected_articles.append({
-                "keyword": kw,
-                "title": entry.title,
-                "source": source
-            })
+        try:
+            # requests로 안전하게 먼저 받아온 뒤 파싱
+            resp = requests.get(url, headers=headers, timeout=10)
+            feed = feedparser.parse(resp.content)
+            
+            for entry in feed.entries[:8]:
+                source = entry.source.title if hasattr(entry, 'source') else "언론사"
+                collected_articles.append({
+                    "keyword": kw,
+                    "title": entry.title,
+                    "source": source
+                })
+        except Exception as e:
+            print(f"[{kw}] 수집 중 오류 건너뜀: {e}")
             
     return collected_articles
 
 def generate_report(news_data):
-    """시스템 프롬프트와 뉴스 데이터를 결합하여 Gemini에 리포트 생성을 요청합니다."""
     with open("system_prompt.txt", "r", encoding="utf-8") as f:
         system_instruction = f.read()
 
@@ -69,7 +75,6 @@ if __name__ == "__main__":
     print("2. Gemini 분석 및 리포트 작성 요청 중...")
     report = generate_report(news)
     
-    # 한국 시간 기준 파일명
     kst = timezone(timedelta(hours=9))
     today_str = datetime.now(kst).strftime("%Y%m%d")
     
