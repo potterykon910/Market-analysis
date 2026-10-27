@@ -6,13 +6,16 @@ import feedparser
 from datetime import datetime, timedelta, timezone
 from google import genai
 
-# 1. API 키 확인 및 클라이언트 초기화
+# 1. API 키 확인 및 클라이언트 초기화 (타임아웃 10분으로 확장)
 api_key = os.environ.get("GEMINI_API_KEY")
 if not api_key:
     raise ValueError("GEMINI_API_KEY가 설정되지 않았습니다.")
 
-client = genai.Client(api_key=api_key)
-
+# http_options를 통해 네트워크 타임아웃을 600초(10분)로 연장하여 연결 끊김 방지
+client = genai.Client(
+    api_key=api_key,
+    http_options=types.HttpOptions(timeout=600.0)
+)
 # 2. 크롤링 키워드
 KEYWORDS = [
     "반도체", "2차전지", "바이오", "AI", 
