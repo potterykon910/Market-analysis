@@ -6,16 +6,17 @@ import feedparser
 from datetime import datetime, timedelta, timezone
 from google import genai
 
-# 1. API 키 확인 및 클라이언트 초기화 (타임아웃 10분으로 확장)
+# 1. API 키 확인 및 클라이언트 초기화 (타임아웃 10분 설정)
 api_key = os.environ.get("GEMINI_API_KEY")
 if not api_key:
     raise ValueError("GEMINI_API_KEY가 설정되지 않았습니다.")
 
-# http_options를 통해 네트워크 타임아웃을 600초(10분)로 연장하여 연결 끊김 방지
+# genai.types.HttpOptions를 직접 참조하여 NameError 방지
 client = genai.Client(
     api_key=api_key,
-    http_options=types.HttpOptions(timeout=600.0)
+    http_options=genai.types.HttpOptions(timeout=600.0)
 )
+
 # 2. 크롤링 키워드
 KEYWORDS = [
     "반도체", "2차전지", "바이오", "AI", 
@@ -36,6 +37,7 @@ def fetch_news():
             resp = requests.get(url, headers=headers, timeout=10)
             feed = feedparser.parse(resp.content)
             
+            # 토큰 및 생성 시간 관리를 위해 키워드당 8개로 정제
             for entry in feed.entries[:8]:
                 source = entry.source.title if hasattr(entry, 'source') else "언론사"
                 collected_articles.append({
@@ -59,14 +61,14 @@ def generate_report(news_data):
     user_query = (
         "리포트 주기: 데일리\n\n"
         "아래 수집된 뉴스 데이터를 바탕으로 노이즈 필터링(3곳 이상 언론사 교차 검증)과 "
-        "스코어링 공식을 적용하여 데일리 시장 분석 및 포트폴리오 리포트를 생성해 주세요.\n\n"
+        "스코어링 공식을 적용하여 데일리 시장 분석 및 포트폴리오 리포트를 생성해 주세요.\n"
+        "각 섹터별 세부 분석은 핵심 위주로 명료하고 밀도 있게 작성해 주세요.\n\n"
         f"{news_list_text}"
     )
 
     max_retries = 3
     for attempt in range(max_retries):
         try:
-            # temperature=0.0 설정으로 결과 일관성 확보
             response = client.models.generate_content(
                 model="gemini-3.8-flash",
                 contents=user_query,
@@ -77,8 +79,8 @@ def generate_report(news_data):
             )
             return response.text
         except Exception as e:
-            if "503" in str(e) and attempt < max_retries - 1:
-                print(f"구글 서버 일시 혼잡(503). 10초 후 재시도합니다... ({attempt + 1}/{max_retries})")
+            print(f"호출 시도 중 오류 ({attempt + 1}/{max_retries}): {e}")
+            if attempt < max_retries - 1:
                 time.sleep(10)
             else:
                 raise e
@@ -92,7 +94,6 @@ if __name__ == "__main__":
     report = generate_report(news)
     
     kst = timezone(timedelta(hours=9))
-    # 날짜와 시간을 함께 기록하여 덮어쓰기 방지 (예: daily_20261027_090015.md)
     timestamp_str = datetime.now(kst).strftime("%Y%m%d_%H%M%S")
     
     os.makedirs("reports", exist_ok=True)
