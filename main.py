@@ -45,6 +45,7 @@ def fetch_news():
     return collected_articles
 
 def call_gemini(system_instruction, user_query):
+    # 최대 5회 재시도 및 점진적 대기(지수 백오프) 적용
     max_retries = 5
     for attempt in range(max_retries):
         try:
@@ -58,12 +59,12 @@ def call_gemini(system_instruction, user_query):
             )
             return response.text
         except Exception as e:
-        wait_time = (attempt + 1) * 15  # 15초, 30초, 45초, 60초...
-        print(f"호출 지연 발생 ({attempt + 1}/{max_retries}). {wait_time}초 대기 후 재시도: {e}")
-        if attempt < max_retries - 1:
-            time.sleep(wait_time)
-        else:
-            raise e
+            wait_time = (attempt + 1) * 15  # 15초, 30초, 45초, 60초, 75초 대기
+            print(f"API 호출 지연 발생 ({attempt + 1}/{max_retries}). {wait_time}초 대기 후 재시도합니다... 에러: {e}")
+            if attempt < max_retries - 1:
+                time.sleep(wait_time)
+            else:
+                raise e
 
 def generate_daily_report(news_data, sys_prompt):
     news_list_text = f"수집 기준 일시: {datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n[수집된 뉴스 데이터 목록]\n"
@@ -114,10 +115,8 @@ def generate_monthly_report(sys_prompt, now_kst):
     print(">> 말일 감지: 당월 데일리 리포트 취합 및 먼슬리 리포트 생성 시작...")
     current_month_prefix = now_kst.strftime("%Y%m")
     
-    # 일자별 최신 파일만 골라서 취합
     day_files = {}
     for f in sorted(glob.glob(f"reports/daily_{current_month_prefix}*.md")):
-        # daily_YYYYMMDD_HHMM.md 구조에서 일자 추출
         filename = os.path.basename(f)
         date_key = filename.split("_")[1]
         day_files[date_key] = f
