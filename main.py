@@ -60,7 +60,7 @@ def generate_report(news_data):
 """
     # 신규 SDK 호출 표준
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=user_query,
         config=genai.types.GenerateContentConfig(
             system_instruction=system_instruction
