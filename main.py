@@ -44,10 +44,12 @@ def fetch_news():
             
     return collected_articles
 
+import time
+
 def generate_report(news_data):
     with open("system_prompt.txt", "r", encoding="utf-8") as f:
         system_instruction = f.read()
-    
+
     news_list_text = f"수집 기준 일시: {datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n[수집된 뉴스 데이터 목록]\n"
     for idx, item in enumerate(news_data, 1):
         news_list_text += f"{idx}. [{item['keyword']}] {item['title']} (언론사: {item['source']})\n"
@@ -56,6 +58,26 @@ def generate_report(news_data):
 
 아래 수집된 뉴스 데이터를 바탕으로 노이즈 필터링(3곳 이상 언론사 교차 검증)과 스코어링 공식을 적용하여 데일리 시장 분석 및 포트폴리오 리포트를 생성해 주세요.
 
+{news_list_text}
+"""
+    # 503 서버 과부하 대비 재시도(Retry) 로직
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=user_query,
+                config=genai.types.GenerateContentConfig(
+                    system_instruction=system_instruction
+                )
+            )
+            return response.text
+        except Exception as e:
+            if "503" in str(e) and attempt < max_retries - 1:
+                print(f"서버 혼잡(503 발생). 10초 대기 후 재시도합니다... ({attempt + 1}/{max_retries})")
+                time.sleep(10)
+            else:
+                raise e
 {news_list_text}
 """
     # 신규 SDK 호출 표준
