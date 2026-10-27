@@ -3,16 +3,16 @@ import urllib.parse
 import requests
 import feedparser
 from datetime import datetime, timedelta, timezone
-import google.generativeai as genai
+from google import genai
 
-# 1. API 키 확인
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-if not GEMINI_API_KEY:
-    raise ValueError("GEMINI_API_KEY가 없습니다.")
+# 1. 신규 Google GenAI 클라이언트 초기화 (GEMINI_API_KEY 환경변수 자동 인식)
+api_key = os.environ.get("GEMINI_API_KEY")
+if not api_key:
+    raise ValueError("GEMINI_API_KEY가 설정되지 않았습니다.")
 
-genai.configure(api_key=GEMINI_API_KEY)
+client = genai.Client(api_key=api_key)
 
-# 2. 크롤링 키워드 (띄어쓰기 없이 단일 키워드로 안전하게 설정)
+# 2. 크롤링 키워드
 KEYWORDS = [
     "반도체", "2차전지", "바이오", "AI", 
     "현대차", "방산", "헬스케어", "소비트렌드"
@@ -29,7 +29,6 @@ def fetch_news():
         url = f"https://news.google.com/rss/search?q={query}+when:1d&hl=ko&gl=KR&ceid=KR:ko"
         
         try:
-            # requests로 안전하게 먼저 받아온 뒤 파싱
             resp = requests.get(url, headers=headers, timeout=10)
             feed = feedparser.parse(resp.content)
             
@@ -41,18 +40,13 @@ def fetch_news():
                     "source": source
                 })
         except Exception as e:
-            print(f"[{kw}] 수집 중 오류 건너뜀: {e}")
+            print(f"[{kw}] 수집 건너뜀: {e}")
             
     return collected_articles
 
 def generate_report(news_data):
     with open("system_prompt.txt", "r", encoding="utf-8") as f:
         system_instruction = f.read()
-
-    model = genai.GenerativeModel(
-        model_name="gemini-1.5-flash-latest",
-        system_instruction=system_instruction
-    )
     
     news_list_text = f"수집 기준 일시: {datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n[수집된 뉴스 데이터 목록]\n"
     for idx, item in enumerate(news_data, 1):
@@ -64,7 +58,14 @@ def generate_report(news_data):
 
 {news_list_text}
 """
-    response = model.generate_content(user_query)
+    # 신규 SDK 호출 표준
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=user_query,
+        config=genai.types.GenerateContentConfig(
+            system_instruction=system_instruction
+        )
+    )
     return response.text
 
 if __name__ == "__main__":
