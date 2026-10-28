@@ -59,7 +59,7 @@ def call_gemini(system_instruction, user_query):
             )
             return response.text
         except Exception as e:
-            wait_time = (attempt + 1) * 15  # 15초, 30초, 45초, 60초, 75초 대기
+            wait_time = (attempt + 1) * 30  # 30초, 60초, 90초, 120초, 150초 대기
             print(f"API 호출 지연 발생 ({attempt + 1}/{max_retries}). {wait_time}초 대기 후 재시도합니다... 에러: {e}")
             if attempt < max_retries - 1:
                 time.sleep(wait_time)
